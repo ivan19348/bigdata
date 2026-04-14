@@ -1,0 +1,51 @@
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab3-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supplier_user
+      POSTGRES_PASSWORD: supplier_pass
+      POSTGRES_DB: suppliers_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - db_internal
+
+  nexus:
+    build: ./nexus
+    container_name: lab3-crud
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql://supplier_user:supplier_pass@db:5432/suppliers_db"
+    depends_on:
+      - db
+    networks:
+      - db_internal
+      - external
+
+  oracle:
+    build: ./oracle
+    container_name: lab3-report
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: "postgresql://supplier_user:supplier_pass@db:5432/suppliers_db"
+    depends_on:
+      - db
+    networks:
+      - db_internal
+      - external
+
+networks:
+  db_internal:
+    internal: true
+  external:
+
+volumes:
+  pgdata:
