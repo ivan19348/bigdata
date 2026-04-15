@@ -1,0 +1,97 @@
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lab6-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supplier_user
+      POSTGRES_PASSWORD: supplier_pass
+      POSTGRES_DB: suppliers_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - db_internal
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: lab6-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - mq_net
+      - external
+
+  minio:
+    image: minio/minio:latest
+    container_name: lab6-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    networks:
+      - storage_net
+
+  nexus:
+    build: ./nexus
+    container_name: lab6-crud
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql://supplier_user:supplier_pass@db:5432/suppliers_db"
+      RABBITMQ_HOST: "rabbitmq"
+      MINIO_ENDPOINT: "minio:9000"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_BUCKET: "reports"
+    depends_on:
+      - db
+      - rabbitmq
+      - minio
+    networks:
+      - db_internal
+      - mq_net
+      - storage_net
+      - external
+
+  oracle:
+    build: ./oracle
+    container_name: lab6-report
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://supplier_user:supplier_pass@db:5432/suppliers_db"
+      RABBITMQ_HOST: "rabbitmq"
+      MINIO_ENDPOINT: "minio:9000"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_BUCKET: "reports"
+    depends_on:
+      - db
+      - rabbitmq
+      - minio
+    networks:
+      - db_internal
+      - mq_net
+      - storage_net
+
+networks:
+  db_internal:
+    internal: true
+  mq_net:
+  storage_net:
+    internal: true
+  external:
+
+volumes:
+  pgdata:
+  rabbitmq_data:
+  minio_data:
